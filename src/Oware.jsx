@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useGameEngine, player1Pits, player2Pits } from './hooks/useGameEngine';
 import StartupScreen from './components/StartupScreen';
 import GameBoard from './components/GameBoard';
@@ -8,10 +8,47 @@ const RULES = [
   '12 casas começam com 4 sementes; cada Armazém inicia com 0.',
   'Clique em uma casa do seu lado para semear anti-horário.',
   'Pule AMBOS os Armazéns enquanto distribui sementes — sementes só entram por capturas.',
-  'Capture quando a última semente cair em uma casa adversária COM exatamente 2 ou 3 sementes.',
+  'Se uma casa tiver 12+ sementes (volta completa), a própria casa de origem é pulada.',
+  'Capture quando a última semente cair em casa adversária deixando-a com 2 ou 3 sementes.',
   'Você também captura casas anteriores se tiverem 2 ou 3 sementes (efeito cascata).',
+  'Grand Slam proibido: capturas que deixariam o adversário sem nenhuma semente são anuladas.',
+  'Se o adversário não tiver sementes, você é obrigado a alimentá-lo (se possível).',
   'Vitória imediata com 25 sementes (maioria absoluta das 48 sementes do jogo).',
 ];
+
+// ---------------------------------------------------------------------------
+// Funções puras para a regra de alimentação obrigatória (Feed Rule)
+// ---------------------------------------------------------------------------
+
+/**
+ * Simula a semeadura de uma casa e retorna o tabuleiro resultante.
+ * Pula os dois armazéns (índices 6 e 13) e a casa de origem (regra de 12+ sementes), sem modificar o board original.
+ */
+export const simulateSowing = (board, pitIndex) => {
+  const nextBoard = [...board];
+  let stones = nextBoard[pitIndex];
+  nextBoard[pitIndex] = 0;
+  let currentIndex = pitIndex;
+  while (stones > 0) {
+    currentIndex = (currentIndex + 1) % 14;
+    if (currentIndex === 6 || currentIndex === 13) continue;
+    if (currentIndex === pitIndex) continue; // Pula a casa de origem no Oware
+    nextBoard[currentIndex] += 1;
+    stones -= 1;
+  }
+  return nextBoard;
+};
+
+/**
+ * Verifica se semear a partir de pitIndex dá ao menos uma semente ao adversário.
+ */
+export const wouldFeedOpponent = (board, pitIndex, player) => {
+  const opponentPits = player === 1 ? player2Pits : player1Pits;
+  const simBoard = simulateSowing(board, pitIndex);
+  return opponentPits.some((i) => simBoard[i] > 0);
+};
+
+// ---------------------------------------------------------------------------
 
 const OwareGame = () => {
   const {
@@ -42,20 +79,72 @@ const OwareGame = () => {
     return player === 1 ? player2Pits.includes(index) : player1Pits.includes(index);
   };
 
+  // ---------------------------------------------------------------------------
+  // Feed Rule: calcula quais casas são válidas para o turno atual.
+  // Quando o adversário não tem sementes, apenas cavidades que alimentam
+  // o adversário são permitidas.
+  // ---------------------------------------------------------------------------
+  const validPitsSet = useMemo(() => {
+    if (gameOver || !started) return null;
+
+    const myOwnPits = currentPlayer === 1 ? player1Pits : player2Pits;
+    const myOpponentPits = currentPlayer === 1 ? player2Pits : player1Pits;
+
+    const opponentIsEmpty = myOpponentPits.every((i) => board[i] === 0);
+    const activePits = myOwnPits.filter((i) => board[i] > 0);
+
+    if (!opponentIsEmpty) {
+      // Regra normal: qualquer casa com sementes é válida.
+      return new Set(activePits);
+    }
+
+    // Adversário sem sementes: restringir a apenas casas que o alimentam.
+    const feedingPits = activePits.filter((i) => wouldFeedOpponent(board, i, currentPlayer));
+    return new Set(feedingPits); // Set vazio = nenhuma jogada possível (tratado no useEffect)
+  }, [board, currentPlayer, gameOver, started]);
+
+  // ---------------------------------------------------------------------------
+  // Auto-fim: se o adversário não tem sementes e nenhuma casa pode alimentá-lo,
+  // o jogo termina e o jogador atual recolhe suas sementes restantes.
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (!started || gameOver) return;
+
+    const myOwnPits = currentPlayer === 1 ? player1Pits : player2Pits;
+    const myOpponentPits = currentPlayer === 1 ? player2Pits : player1Pits;
+
+    const opponentIsEmpty = myOpponentPits.every((i) => board[i] === 0);
+    if (!opponentIsEmpty) return;
+
+    const activePits = myOwnPits.filter((i) => board[i] > 0);
+    const canFeed = activePits.some((i) => wouldFeedOpponent(board, i, currentPlayer));
+
+    if (!canFeed) {
+      // Não há alimentação possível: o jogador atual coleta suas sementes e o jogo encerra.
+      checkEndGame(board, { winThreshold: 25 });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPlayer, started]);
+
+  // ---------------------------------------------------------------------------
+
   const handlePitClick = (index) => {
     if (gameOver) return;
     if (!isOwnPit(currentPlayer, index)) return;
     if (board[index] === 0) return;
+    // Feed Rule: bloqueia a jogada se não estiver no conjunto de jogadas válidas.
+    if (validPitsSet !== null && !validPitsSet.has(index)) return;
 
     const nextBoard = [...board];
     let stones = nextBoard[index];
     nextBoard[index] = 0;
     let currentIndex = index;
 
-    // LÓGICA DO OWARE: Pula AMBOS os Mancalas durante a semeadura
+    // LÓGICA DO OWARE: Pula AMBOS os Armazéns e a casa de origem se completar a volta (12+ sementes)
     while (stones > 0) {
       currentIndex = (currentIndex + 1) % 14;
       if (currentIndex === 6 || currentIndex === 13) continue;
+      if (currentIndex === index) continue; // Pula a casa de origem no Oware
       nextBoard[currentIndex] += 1;
       stones -= 1;
     }
@@ -63,6 +152,7 @@ const OwareGame = () => {
     const lastIndex = currentIndex;
     const ownMancala = getMancalaForPlayer(currentPlayer);
     const opponentPlayer = currentPlayer === 1 ? 2 : 1;
+    const opponentPits = currentPlayer === 1 ? player2Pits : player1Pits;
     const selectedPitLabel = currentPlayer === 1 ? `P1-${index + 1}` : `P2-${index - 6}`;
     let moveMessage = `${currentPlayerName} semeou ${board[index]} sementes de ${selectedPitLabel}.`;
     let captureMessage = '';
@@ -70,19 +160,30 @@ const OwareGame = () => {
     // LÓGICA DO OWARE: Captura se cair em casa adversária e a deixar com 2 ou 3 sementes (Efeito Cascata)
     let checkIdx = lastIndex;
     let capturedTotal = 0;
+    const capturedPits = [];
 
     while (isOpponentPit(currentPlayer, checkIdx) && (nextBoard[checkIdx] === 2 || nextBoard[checkIdx] === 3)) {
       capturedTotal += nextBoard[checkIdx];
+      capturedPits.push({ index: checkIdx, count: nextBoard[checkIdx] });
       nextBoard[checkIdx] = 0;
-      
-      // Retrocede uma casa para continuar verificando a cascata, pulando os Mancalas
+
+      // Retrocede uma casa para continuar verificando a cascata, pulando os Armazéns
       checkIdx = (checkIdx - 1 + 14) % 14;
       if (checkIdx === 6 || checkIdx === 13) {
         checkIdx = (checkIdx - 1 + 14) % 14;
       }
     }
 
-    if (capturedTotal > 0) {
+    // Regra do Grand Slam: se a captura zerar todas as casas do adversário, a captura é proibida/anulada!
+    const wouldLeaveOpponentEmpty = opponentPits.every((i) => nextBoard[i] === 0);
+    if (capturedTotal > 0 && wouldLeaveOpponentEmpty) {
+      // Reverte as sementes capturadas para suas casas originais
+      capturedPits.forEach(({ index: pIdx, count }) => {
+        nextBoard[pIdx] = count;
+      });
+      capturedTotal = 0;
+      moveMessage += ' Captura anulada! No Oware é proibido capturar todas as sementes do adversário (Grand Slam). As sementes permanecem no tabuleiro.';
+    } else if (capturedTotal > 0) {
       nextBoard[ownMancala] += capturedTotal;
       captureMessage = ` Grande jogada! Captura em cascata rendeu ${capturedTotal} sementes para o armazém de ${currentPlayerName}.`;
       moveMessage += captureMessage;
@@ -102,7 +203,7 @@ const OwareGame = () => {
 
   const showHelp = () => {
     setInfoMessage(
-      'Oware: Semeie pulando os dois armazéns. Você captura sementes se sua ÚLTIMA semente cair no lado adversário e deixar a casa com exatas 2 ou 3 sementes (captura as anteriores também se tiverem 2 ou 3!).'
+      'Oware: Semeie pulando os dois armazéns e a casa de origem (12+ sementes). Capture se a última semente cair no lado adversário e deixar 2 ou 3 sementes (efeito cascata). Se a captura for zerar o adversário (Grand Slam), ela é anulada. Se o adversário estiver sem sementes, alimente-o.'
     );
   };
 
@@ -138,6 +239,7 @@ const OwareGame = () => {
           goToStart={goToStart}
           resetGame={resetGame}
           resetLabel="Reiniciar Oware"
+          validPitsSet={validPitsSet}
         />
       )}
     </div>
