@@ -282,7 +282,7 @@
 
 .back-button:hover {
   background: var(--color-cream);
-  color: var(--color-navy-dark);
+  color: var(--color-night);
 }
 
 @keyframes fadeIn {
