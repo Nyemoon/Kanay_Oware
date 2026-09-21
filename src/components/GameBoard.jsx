@@ -15,6 +15,9 @@ const GameBoard = ({
   goToStart,
   resetGame,
   resetLabel = 'Reiniciar jogo',
+  // validPitsSet: Set opcional — quando fornecido, restringe quais casas do jogador atual são clicáveis.
+  // Usado pelo Oware para impor a regra de alimentação obrigatória.
+  validPitsSet = null,
 }) => {
   return (
     <>
@@ -40,7 +43,11 @@ const GameBoard = ({
             {/* Linha do Jogador 2 - Exibida em ordem reversa (direita para a esquerda) */}
             <div className="pit-row top-row">
               {player2Pits.slice().reverse().map((index) => {
-                const disabled = !isOwnPit(currentPlayer, index) || board[index] === 0 || gameOver;
+                const disabled =
+                  gameOver ||
+                  !isOwnPit(currentPlayer, index) ||
+                  board[index] === 0 ||
+                  (validPitsSet !== null && !validPitsSet.has(index));
                 const isLast = lastMove.index === index;
                 return (
                   <button
@@ -60,7 +67,11 @@ const GameBoard = ({
             {/* Linha do Jogador 1 */}
             <div className="pit-row bottom-row">
               {player1Pits.map((index) => {
-                const disabled = !isOwnPit(currentPlayer, index) || board[index] === 0 || gameOver;
+                const disabled =
+                  gameOver ||
+                  !isOwnPit(currentPlayer, index) ||
+                  board[index] === 0 ||
+                  (validPitsSet !== null && !validPitsSet.has(index));
                 const isLast = lastMove.index === index;
                 return (
                   <button
