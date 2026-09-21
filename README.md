@@ -146,18 +146,27 @@ Este projeto oferece duas variantes clássicas do Mancala, cada uma com suas pr�
 ## 📁 Estrutura do Projeto
 
 ```
-mancala-game/
-├── public/
-│   └── LogoMancala.jpg          # Logo/imagem do jogo
+Kanay_Oware/
 ├── src/
-│   ├── App.jsx                  # Componente principal
-│   ├── main.jsx                 # Ponto de entrada da aplicação
-│   ├── MancalaGame.jsx          # Componente principal do jogo
-│   └── MancalaGame.css          # Estilos do jogo
+│   ├── components/
+│   │   ├── GameBoard.jsx        # Tabuleiro unificado interativo
+│   │   └── StartupScreen.jsx    # Configuração de jogadores e regras
+│   ├── hooks/
+│   │   └── useGameEngine.js     # Motor de estado e gerenciamento de turnos
+│   ├── img/
+│   │   └── LogoMancala.jpg      # Arte e background do jogo
+│   ├── styles/
+│   │   └── tokens.css           # Design tokens e variáveis de tema
+│   ├── App.css                  # Estilos do menu inicial e navegação
+│   ├── App.jsx                  # Menu principal e seleção de variantes
+│   ├── MancalaGame.css          # Estilos do tabuleiro, cavidades e peças
+│   ├── MancalaGame.jsx          # Variante Kalah
+│   ├── Oware.jsx                # Variante Oware
+│   └── main.jsx                 # Ponto de entrada da aplicação
 ├── index.html                   # HTML principal
 ├── package.json                 # Dependências e scripts
 ├── vite.config.js               # Configuração do Vite
-└── README.md                    # Este arquivo
+└── README.md                    # Documentação do projeto
 ```
 
 ## 🎨 Personalização
@@ -241,5 +250,4 @@ Com a condição de manter o aviso de copyright e a permissão nos arquivos redi
 
 ---
 
-**Divirta-se jogando Mancala! 🌱**</content>
-<parameter name="filePath">/home/ketlyn/Desktop/React/Kanai/README.md
+**Divirta-se jogando Mancala! 🌱**
