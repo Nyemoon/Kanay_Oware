@@ -10,7 +10,7 @@ const RULES = [
   'Pule AMBOS os Armazéns enquanto distribui sementes — sementes só entram por capturas.',
   'Capture quando a última semente cair em uma casa adversária COM exatamente 2 ou 3 sementes.',
   'Você também captura casas anteriores se tiverem 2 ou 3 sementes (efeito cascata).',
-  'O jogo termina quando um lado fica sem sementes e o outro coleta o restante.',
+  'Vitória imediata com 25 sementes (maioria absoluta das 48 sementes do jogo).',
 ];
 
 const OwareGame = () => {
@@ -94,7 +94,7 @@ const OwareGame = () => {
 
     setBoard(nextBoard);
     setLastMove({ index: lastIndex, capture: capturedTotal > 0, extraTurn: false });
-    if (!checkEndGame(nextBoard)) {
+    if (!checkEndGame(nextBoard, { winThreshold: 25 })) {
       setCurrentPlayer(nextPlayer);
       setInfoMessage(moveMessage);
     }
