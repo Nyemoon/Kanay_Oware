@@ -12,9 +12,14 @@ const StartupScreen = ({
   const p1Id = `${idPrefix}-player1`;
   const p2Id = `${idPrefix}-player2`;
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    startGame();
+  };
+
   return (
     <div className="startup-screen">
-      <div className="startup-card">
+      <form className="startup-card" onSubmit={handleSubmit}>
         <h2>{title}</h2>
         <p className="subtitle">{subtitle}</p>
 
@@ -48,10 +53,10 @@ const StartupScreen = ({
           </ul>
         </div>
 
-        <button className="start-button" onClick={startGame}>
+        <button type="submit" className="start-button">
           Começar partida
         </button>
-      </div>
+      </form>
     </div>
   );
 };
