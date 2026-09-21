@@ -8,7 +8,7 @@ const RULES = [
   '12 casas começam com 4 sementes; cada Mancala inicia com 0.',
   'Clique em uma casa do seu lado para semear anti-horário.',
   'Pule o Mancala do adversário enquanto distribui sementes.',
-  'Se a última semente cair em uma casa vazia do seu lado, capture também as sementes opostas.',
+  'Se a última semente cair em uma casa vazia do seu lado e a oposta tiver sementes, capture ambas.',
   'O jogo termina quando um lado fica sem sementes e o outro coleta o restante.',
 ];
 
@@ -63,12 +63,16 @@ const MancalaGame = () => {
     let moveMessage = `${currentPlayerName} semeou ${board[index]} sementes de ${selectedPitLabel}.`;
     let captureMessage = '';
 
-    // Captura: se a última semente cair em uma casa vazia do jogador atual,
+    // Captura: se a última semente cair em uma casa vazia do jogador atual e houver sementes na casa oposta,
     // leva a semente depositada mais todas as sementes da casa oposta.
-    const isCaptureMove = isOwnPit(currentPlayer, lastIndex) && nextBoard[lastIndex] === 1;
+    const oppositeIndex = 12 - lastIndex;
+    const oppositeSeeds = nextBoard[oppositeIndex];
+    const isCaptureMove =
+      isOwnPit(currentPlayer, lastIndex) &&
+      nextBoard[lastIndex] === 1 &&
+      oppositeSeeds > 0;
+
     if (isCaptureMove) {
-      const oppositeIndex = 12 - lastIndex;
-      const oppositeSeeds = nextBoard[oppositeIndex];
       const capturedTotal = oppositeSeeds + 1;
       nextBoard[ownMancala] += capturedTotal;
       nextBoard[lastIndex] = 0;
@@ -81,7 +85,7 @@ const MancalaGame = () => {
     const nextPlayer = hadExtraTurn ? currentPlayer : opponentPlayer;
     if (hadExtraTurn) {
       moveMessage += ` Última semente caiu no Mancala de ${currentPlayerName}, você ganha jogada extra.`;
-    } else if (!isCaptureMove) {
+    } else {
       moveMessage += ` Próximo jogador: ${playerNames[`player${nextPlayer}`]}.`;
     }
 
