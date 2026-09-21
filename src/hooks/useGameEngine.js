@@ -65,26 +65,56 @@ export const useGameEngine = (initialInfoMessage = 'Insira os nomes e comece a p
     return 'draw';
   }, []);
 
-  const checkEndGame = useCallback((boardState) => {
-    const player1Empty = isPlayerPitRowEmpty(1, boardState);
-    const player2Empty = isPlayerPitRowEmpty(2, boardState);
-    if (player1Empty || player2Empty) {
-      const collectedBoard = collectRemainingSeeds(boardState);
-      setGameOver(true);
-      const finalWinner = determineWinner(collectedBoard);
-      setWinner(finalWinner);
-      setBoard(collectedBoard);
-      const finalText =
-        finalWinner === 'draw'
-          ? 'Empate!'
-          : `${playerNames[`player${finalWinner}`]} venceu.`;
-      setInfoMessage(
-        `${finalText} Pontuação final — ${playerNames.player1}: ${collectedBoard[player1Mancala]}, ${playerNames.player2}: ${collectedBoard[player2Mancala]}.`
-      );
-      return true;
-    }
-    return false;
-  }, [isPlayerPitRowEmpty, collectRemainingSeeds, determineWinner, playerNames]);
+  const checkEndGame = useCallback(
+    (boardState, options = {}) => {
+      const { winThreshold } = options;
+
+      if (winThreshold) {
+        if (boardState[player1Mancala] >= winThreshold) {
+          setGameOver(true);
+          setWinner(1);
+          setInfoMessage(
+            `Vitória instantânea! ${playerNames.player1} alcançou ${boardState[player1Mancala]} sementes (maioria de 48). Pontuação: ${playerNames.player1} ${boardState[player1Mancala]} x ${boardState[player2Mancala]} ${playerNames.player2}.`
+          );
+          return true;
+        }
+        if (boardState[player2Mancala] >= winThreshold) {
+          setGameOver(true);
+          setWinner(2);
+          setInfoMessage(
+            `Vitória instantânea! ${playerNames.player2} alcançou ${boardState[player2Mancala]} sementes (maioria de 48). Pontuação: ${playerNames.player2} ${boardState[player2Mancala]} x ${boardState[player1Mancala]} ${playerNames.player1}.`
+          );
+          return true;
+        }
+        if (boardState[player1Mancala] === 24 && boardState[player2Mancala] === 24) {
+          setGameOver(true);
+          setWinner('draw');
+          setInfoMessage('Empate! Ambos os jogadores atingiram 24 sementes.');
+          return true;
+        }
+      }
+
+      const player1Empty = isPlayerPitRowEmpty(1, boardState);
+      const player2Empty = isPlayerPitRowEmpty(2, boardState);
+      if (player1Empty || player2Empty) {
+        const collectedBoard = collectRemainingSeeds(boardState);
+        setGameOver(true);
+        const finalWinner = determineWinner(collectedBoard);
+        setWinner(finalWinner);
+        setBoard(collectedBoard);
+        const finalText =
+          finalWinner === 'draw'
+            ? 'Empate!'
+            : `${playerNames[`player${finalWinner}`]} venceu.`;
+        setInfoMessage(
+          `${finalText} Pontuação final — ${playerNames.player1}: ${collectedBoard[player1Mancala]}, ${playerNames.player2}: ${collectedBoard[player2Mancala]}.`
+        );
+        return true;
+      }
+      return false;
+    },
+    [isPlayerPitRowEmpty, collectRemainingSeeds, determineWinner, playerNames]
+  );
 
   const resetGame = useCallback(() => {
     setBoard(INITIAL_BOARD);
